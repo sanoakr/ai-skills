@@ -61,7 +61,7 @@ Claude Code・Codex・GitHub Copilot にグローバルスコープで全スキ�
 > そのため 2026-08-02 の棚卸しで、利用実績のないスキルはすべて `?`
 > （個別インストール）へ降格しました。さらに 2026-11-17 の棚卸しで
 > `skill-creator` とローカルスキル4個も `?` へ降格し、現在の自動インストール対象は
-> `yomiyasu` と `imozuru` のみです。
+> `yomiyasu` のみです（`imozuru` は 2026-12-27 に降格）。
 > 見出しに **`?`** が付いたセクションは `gh skill install {リポジトリ} {スキル名}`
 > で個別に導入します。インストール状況は `./setup.fish list` で確認できます。
 
@@ -83,7 +83,7 @@ Claude Code・Codex・GitHub Copilot にグローバルスコープで全スキ�
 | スキル | 説明 |
 |--------|------|
 | [yomiyasu](https://github.com/nanaism/yomiyasu) | AI が生成した日本語を自然な日本語に推敲する |
-| [imozuru](https://github.com/MaryCache/imozuru) | 知らない分野を、原文にたどりつくまで芋づる式に掘る |
+| `?` [imozuru](https://github.com/MaryCache/imozuru) | 知らない分野を、原文にたどりつくまで芋づる式に掘る |
 | `?` [last30days](https://github.com/mvanhorn/last30days-skill) | Reddit・X・YouTube・HN などで直近30日の話題を調べてまとめる |
 
 ### 外部スキル — Anthropic 公式（すべて `?`）

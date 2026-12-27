@@ -61,8 +61,8 @@ Installs all skills globally for Claude Code, Codex, and GitHub Copilot.
 > routing degrades).
 > The 2026-08-02 audit therefore demoted every skill with no recorded use to
 > `?` (individual install). The 2026-11-17 audit also demoted `skill-creator`
-> and the 4 local skills, so the auto-install set is now just `yomiyasu` and
-> `imozuru`.
+> and the 4 local skills, so the auto-install set is now just `yomiyasu`
+> (`imozuru` was demoted on 2026-12-27).
 > Sections marked **`?`** are installed on demand with
 > `gh skill install <repo> <skill>`; run `./setup.fish list` to see current
 > install status.
@@ -85,7 +85,7 @@ a `?<name>@local` line excludes one from setup. To install one on demand, run
 | Skill | Description |
 |-------|-------------|
 | [yomiyasu](https://github.com/nanaism/yomiyasu) | Refine AI-generated Japanese into natural Japanese |
-| [imozuru](https://github.com/MaryCache/imozuru) | Dig into an unfamiliar field, following citations until you reach the primary sources |
+| `?` [imozuru](https://github.com/MaryCache/imozuru) | Dig into an unfamiliar field, following citations until you reach the primary sources |
 | `?` [last30days](https://github.com/mvanhorn/last30days-skill) | Research what people said about a topic in the last 30 days across Reddit, X, YouTube, HN and the web |
 
 ### External Skills — Anthropic Official (all `?`)
