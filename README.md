@@ -77,6 +77,7 @@ Claude Code・Codex・GitHub Copilot にグローバルスコープで全スキ�
 | `?` [simple](./simple/SKILL.md) | 日本語圧縮出力モード |
 | `?` [gmail-persona](./gmail-persona/SKILL.md) | Gmail 履歴からペルソナ知識ベースを構築し、Q&A・メール下書きに活用 |
 | `?` [md-to-pdf](./md-to-pdf/SKILL.md) | Markdown を pandoc/xelatex/wkhtmltopdf で高品質 PDF・HTML・LaTeX に変換（日本語対応） |
+| `?` [pdf-akaire](./pdf-akaire/SKILL.md) | PDF 原稿を Opus で査読し、番号付きの青字で提案を書き込む。採用分を赤字に変える |
 
 ### 外部スキル — 日本語・調査
 
