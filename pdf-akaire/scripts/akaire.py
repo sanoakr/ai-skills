@@ -3,6 +3,7 @@
 # dependencies = ["pymupdf>=1.24"]
 # ///
 """PDF の校正コメントを番号付きで管理し、青字(提案)・赤字(採用/指示)として書き込む。
+字句の誤りには、コメントと同じ色の波線を引く。
 
 状態は JSON ファイルが唯一の正本で、PDF は毎回、原本から作り直す。
 adopt / reject などは状態だけを変え、PDF に反映するのは render だけである。
@@ -86,6 +87,25 @@ def find(state: dict, item_id: str) -> dict:
     return next(item for item in state["items"] if item["id"] == item_id)
 
 
+def is_box(value: object) -> bool:
+    """画像の中の文字に波線を引くための矩形 [x0, y0, x1, y1] かどうか。"""
+    return (isinstance(value, list) and len(value) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+            and value[0] < value[2] and value[1] < value[3])
+
+
+def parse_wavy(values: list[str]) -> list:
+    """コマンドラインの --wavy を読む。「[」で始まり矩形として読めるものは位置、ほかは語句とする。"""
+    parsed = []
+    for value in values:
+        try:
+            box = json.loads(value) if value.startswith("[") else None
+        except json.JSONDecodeError:
+            box = None
+        parsed.append(box if is_box(box) else value)
+    return parsed
+
+
 def validate(entry: dict, page_count: int) -> dict:
     page, text = entry.get("page"), str(entry.get("text", "")).strip()
     if not isinstance(page, int) or not 1 <= page <= page_count:
@@ -95,12 +115,15 @@ def validate(entry: dict, page_count: int) -> dict:
     anchors = entry.get("anchors", [])
     if not isinstance(anchors, list) or not all(isinstance(a, str) for a in anchors):
         fail(f"anchors は文字列の配列にしてください: {entry}")
-    return {"page": page, "text": text, "anchors": anchors}
+    wavy = entry.get("wavy", [])
+    if not isinstance(wavy, list) or not all(isinstance(w, str) and w.strip() or is_box(w) for w in wavy):
+        fail(f"wavy は語句か [x0, y0, x1, y1] の配列にしてください: {entry}")
+    return {"page": page, "text": text, "anchors": anchors, "wavy": wavy}
 
 
 def snapshot(state: dict) -> dict:
     """PDF の見た目に関わる部分だけを取り出す(未反映の判定に使う)。"""
-    return {i["id"]: [i["page"], i["text"], i["anchors"], i["status"]] for i in state["items"]}
+    return {i["id"]: [i["page"], i["text"], i["anchors"], i["status"], i.get("wavy", [])] for i in state["items"]}
 
 
 def pending(state: dict) -> list[str]:
@@ -156,7 +179,8 @@ def cmd_propose(args: argparse.Namespace) -> None:
 
 def cmd_instruct(args: argparse.Namespace) -> None:
     state = load(args.state)
-    entry = validate({"page": args.page, "text": args.text, "anchors": args.anchor}, state["page_count"])
+    entry = validate({"page": args.page, "text": args.text, "anchors": args.anchor,
+                      "wavy": parse_wavy(args.wavy)}, state["page_count"])
     item_id = f"R{state['next_red']}"
     state["next_red"] += 1
     state["items"].append({"id": item_id, "status": ADOPTED, **entry})
@@ -178,7 +202,8 @@ def cmd_edit(args: argparse.Namespace) -> None:
     state = load(args.state)
     item = find(state, parse_ids([args.id], state)[0])
     entry = {"page": args.page or item["page"], "text": args.text or item["text"],
-             "anchors": item["anchors"] if args.anchor is None else args.anchor}
+             "anchors": item["anchors"] if args.anchor is None else args.anchor,
+             "wavy": item.get("wavy", []) if args.wavy is None else parse_wavy(args.wavy)}
     item.update(validate(entry, state["page_count"]))
     save(args.state, state)
     print(f"{item['id']} を変更しました（未反映）")
@@ -275,6 +300,25 @@ def content_box(page: pymupdf.Page) -> pymupdf.Rect:
                         max(b.x1 for b in boxes), max(b.y1 for b in boxes))
 
 
+def draw_wavy(page: pymupdf.Page, item: dict, shift: float) -> list[str]:
+    """字句の誤りに波線を引く。語句は本文から探し、矩形は元のページでの位置として扱う。"""
+    warnings = []
+    for target in item.get("wavy", []):
+        if isinstance(target, str):
+            lines = locate(page, target)
+        else:
+            box = pymupdf.Rect(target) + (0, shift, 0, shift)
+            lines = [box] if page.rect.contains(box) else []
+        if not lines:
+            warnings.append(f"[{item['id']}] PDF{page.number + 1}ページに波線の対象がありません: {target}")
+            continue
+        wave = page.add_squiggly_annot(lines)
+        wave.set_colors(stroke=BLUE if item["status"] == PROPOSED else RED)
+        wave.set_info(title=f"提案 {item['id']}" if item["status"] == PROPOSED else f"赤入れ {item['id']}")
+        wave.update()
+    return warnings
+
+
 def draw_page(doc: pymupdf.Document, number: int, items: list[dict], size: float) -> list[str]:
     warnings = []
     page = doc[number - 1]
@@ -290,11 +334,13 @@ def draw_page(doc: pymupdf.Document, number: int, items: list[dict], size: float
         text = f"【{item['id']}】{item['text']}" if item["status"] == PROPOSED else item["text"]
         cards.append((item, text, color, measure(text, x1 - x0, color, size)))
     needed = EDGE + sum(c[3] + GAP for c in cards) + BODY_GAP
+    shift = 0.0                          # 用紙を延ばしたときに本文が下がる量
     if needed > body.y0:                 # 上余白に収まらなければ、用紙を上に延ばす
         box = page.mediabox
         page.set_mediabox(pymupdf.Rect(box.x0, box.y0, box.x1, box.y1 + needed - body.y0))
         page = doc[number - 1]
-        warnings.append(f"PDF{number}ページ: 上余白が足りず、用紙を{needed - body.y0:.0f}pt延ばしました")
+        shift = needed - body.y0
+        warnings.append(f"PDF{number}ページ: 上余白が足りず、用紙を{shift:.0f}pt延ばしました")
     for item in items:
         for anchor in item["anchors"]:
             hits = locate(page, anchor)
@@ -305,6 +351,7 @@ def draw_page(doc: pymupdf.Document, number: int, items: list[dict], size: float
             mark.set_colors(stroke=MARK)
             mark.set_info(title=f"提案 {item['id']}" if item["status"] == PROPOSED else f"赤入れ {item['id']}")
             mark.update()
+        warnings += draw_wavy(page, item, shift)
     y = EDGE
     for item, text, color, height in cards:
         add_comment(doc, page, pymupdf.Rect(x0, y, x1, y + height), item, text, color, size)
@@ -379,6 +426,7 @@ def main() -> None:
     p.add_argument("--page", type=int, required=True)
     p.add_argument("--text", required=True)
     p.add_argument("--anchor", action="append", default=[])
+    p.add_argument("--wavy", action="append", default=[], help="波線を引く語句、または '[x0, y0, x1, y1]'")
     p.set_defaults(run=cmd_instruct)
     for name, note in (("adopt", "採用"), ("reject", "不採用"), ("reopen", "未決に戻す")):
         p = sub.add_parser(name, help=note)
@@ -389,6 +437,7 @@ def main() -> None:
     p.add_argument("--text")
     p.add_argument("--page", type=int)
     p.add_argument("--anchor", action="append")
+    p.add_argument("--wavy", action="append", help="波線を引く語句、または '[x0, y0, x1, y1]'")
     p.set_defaults(run=cmd_edit)
     p = sub.add_parser("list", help="一覧")
     p.add_argument("--status", choices=list(STATUS_LABEL))
