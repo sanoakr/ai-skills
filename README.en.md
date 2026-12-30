@@ -79,6 +79,7 @@ a `?<name>@local` line excludes one from setup. To install one on demand, run
 | `?` [simple](./simple/SKILL.md) | Compressed Japanese output mode |
 | `?` [gmail-persona](./gmail-persona/SKILL.md) | Build a persona knowledge base from Gmail history for Q&A and email drafting |
 | `?` [md-to-pdf](./md-to-pdf/SKILL.md) | Convert Markdown to PDF/HTML/LaTeX via pandoc, xelatex, and wkhtmltopdf (Japanese support) |
+| `?` [pdf-akaire](./pdf-akaire/SKILL.md) | Review a PDF manuscript with Opus, add numbered suggestions in blue, and turn accepted ones into red-ink corrections |
 
 ### External Skills — Japanese & Research
 
