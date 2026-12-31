@@ -276,6 +276,7 @@ def add_comment(doc: pymupdf.Document, page: pymupdf.Page, rect: pymupdf.Rect, i
     with pymupdf.open() as card:
         sheet = card.new_page(width=rect.width, height=rect.height)
         sheet.insert_htmlbox(sheet.rect, markup(text), css=style(color, size), scale_low=0.9)
+        card.subset_fonts()           # 日本語フォントを丸ごと埋め込むと1件で約1.7MB増える
         carrier = doc.new_page(-1, width=rect.width, height=rect.height)
         form = carrier.show_pdf_page(carrier.rect, card, 0)
     doc.delete_page(-1)
@@ -398,7 +399,7 @@ def cmd_render(args: argparse.Namespace) -> None:
             here = sorted((i for i in visible if i["page"] == number), key=lambda i: order[i["status"]])
             warnings += draw_page(doc, number, here, state["font_size"])
         temporary = output.with_suffix(".tmp.pdf")
-        doc.save(temporary, garbage=3, deflate=True)
+        doc.save(temporary, garbage=4, deflate=True, use_objstms=1)  # 重複した部品もまとめて小さくする
     temporary.replace(output)
     state["output_sha256"], state["rendered"] = digest(output), snapshot(state)
     save(args.state, state)
